@@ -29,8 +29,8 @@ async function main() {
     if (r.ok) (await r.json()).forEach((R) => (R.assets || []).forEach((a) => (downloads += a.download_count || 0)));
     out.push({ repo: repo.full_name, downloads, stars: repo.stargazers_count || 0, forks: repo.forks_count || 0 });
   }
-  const res = await fetch(`${ingest}?key=${encodeURIComponent(key)}`, { method: 'POST', body: JSON.stringify(out) });
-  console.log('ingest', res.status, await res.text());
+  const res = await fetch(ingest, { method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(out) });
+  if (!res.ok) throw new Error('Snapshot upload failed (' + res.status + ')');
   console.log('repos:', out.length, '| with downloads:', out.filter((x) => x.downloads > 0).map((x) => `${x.repo}:${x.downloads}`).join(', ') || 'none');
 }
 main().catch((e) => { console.error(String(e)); process.exit(1); });
