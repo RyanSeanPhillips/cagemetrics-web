@@ -1,0 +1,19 @@
+name: Daily analytics snapshot
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: node analytics/snapshot.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CM_KEY: ${{ secrets.CM_STATS_KEY }}
