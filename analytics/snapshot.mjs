@@ -25,12 +25,19 @@ async function main() {
   const out = [];
   for (const repo of repos) {
     let downloads = 0;
-    const r = await fetch(`https://api.github.com/repos/${repo.full_name}/releases?per_page=100`, { headers: H });
-    if (r.ok) (await r.json()).forEach((R) => (R.assets || []).forEach((a) => (downloads += a.download_count || 0)));
+    for (let page=1;;page++) {
+      const r=await fetch(`https://api.github.com/repos/${repo.full_name}/releases?per_page=100&page=${page}`,{headers:H});
+      if(!r.ok)throw Error('GitHub release lookup failed ('+r.status+')');
+      const releases=await r.json();
+      for(const release of releases)for(const asset of release.assets)downloads+=asset.download_count;
+      if(releases.length<100)break;
+    }
     out.push({ repo: repo.full_name, downloads, stars: repo.stargazers_count || 0, forks: repo.forks_count || 0 });
   }
+  if(!out.length || !key)throw Error('Missing repository data or upload credential');
   const res = await fetch(ingest, { method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(out) });
   if (!res.ok) throw new Error('Snapshot upload failed (' + res.status + ')');
+  if((await res.json()).stored!==out.length)throw Error('Incomplete snapshot upload');
   console.log('repos:', out.length, '| with downloads:', out.filter((x) => x.downloads > 0).map((x) => `${x.repo}:${x.downloads}`).join(', ') || 'none');
 }
 main().catch((e) => { console.error(String(e)); process.exit(1); });
